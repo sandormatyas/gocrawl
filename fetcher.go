@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 )
 
 func getHTML(rawURL string) (string, error) {
@@ -35,4 +36,47 @@ func getHTML(rawURL string) (string, error) {
 
 	htmlContents = string(data)
 	return htmlContents, nil
+}
+
+func crawlPage(rawBaseURL, rawCurrentURL string, pages map[string]int) {
+	baseUrl, err := url.Parse(rawBaseURL)
+	if err != nil {
+		fmt.Printf("error parsing rawBaseUrl: %s\n", rawBaseURL)
+		return
+	}
+
+	currentUrl, err := url.Parse(rawCurrentURL)
+	if err != nil {
+		fmt.Printf("error parsing rawCurrentUrl: %s\n", rawCurrentURL)
+		return
+	}
+
+	if baseUrl.Host != currentUrl.Host {
+		return
+	}
+
+	normalizedCurrentUrl, err := normalizeURL(rawCurrentURL)
+	if err != nil {
+		fmt.Printf("error normalizing rawCurrentUrl: %v\n", err)
+		return
+	}
+
+	_, ok := pages[normalizedCurrentUrl]
+	if ok {
+		pages[normalizedCurrentUrl] += 1
+		return
+	} else {
+		pages[normalizedCurrentUrl] = 1
+	}
+
+	fmt.Printf("getting HTML contents for page: %s\n", rawCurrentURL)
+	htmlContents, err := getHTML(rawCurrentURL)
+	if err != nil {
+		fmt.Printf("error fetching HTML contents for: %s, error: %v\n", rawCurrentURL, err)
+	}
+
+	pageData := extractPageData(htmlContents, rawCurrentURL)
+	for _, nextURL := range pageData.OutgoingLinks {
+		crawlPage(rawBaseURL, nextURL, pages)
+	}
 }

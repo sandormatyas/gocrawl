@@ -97,10 +97,14 @@ func getImagesFromHTML(htmlBody string, baseURL *url.URL) ([]string, error) {
 func extractPageData(html, pageURL string) PageData {
 	var page PageData
 
-	baseUrl, err := url.Parse(pageURL)
+	currentUrl, err := url.Parse(pageURL)
 	if err != nil {
 		return page
 	}
+	baseUrl := currentUrl
+	baseUrl.Path = ""
+	baseUrl.RawQuery = ""
+	baseUrl.Fragment = ""
 
 	urls, err := getURLsFromHTML(html, baseUrl)
 	if err != nil {
