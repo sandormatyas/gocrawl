@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strconv"
 	"sync"
 )
 
@@ -13,9 +14,17 @@ type config struct {
 	mu                 *sync.Mutex
 	concurrencyControl chan struct{}
 	wg                 *sync.WaitGroup
+	maxPages           int
 }
 
 func (cfg *config) crawlPage(rawCurrentURL string) {
+	cfg.mu.Lock()
+	if len(cfg.pages) > cfg.maxPages {
+		cfg.mu.Unlock()
+		return
+	}
+	cfg.mu.Unlock()
+
 	currentUrl, err := url.Parse(rawCurrentURL)
 	if err != nil {
 		fmt.Printf("error parsing rawCurrentUrl: %s\n", rawCurrentURL)
@@ -77,12 +86,22 @@ func main() {
 		fmt.Println("no website provided")
 		os.Exit(1)
 	}
-	if len(args) > 1 {
+	if len(args) > 3 {
 		fmt.Println("too many arguments provided")
 		os.Exit(1)
 	}
 
 	rawURL := args[0]
+	maxConcurrency, err := strconv.ParseInt(args[1], 10, 64)
+	if err != nil {
+		fmt.Printf("couldn't parse maxConcurrency argument: %v", err)
+		os.Exit(1)
+	}
+	maxPages, err := strconv.ParseInt(args[2], 10, 64)
+	if err != nil {
+		fmt.Printf("couldn't parse maxPages argument: %v", err)
+		os.Exit(1)
+	}
 	fmt.Printf("starting crawl of: %s\n", rawURL)
 
 	baseURL, err := url.Parse(rawURL)
@@ -95,12 +114,17 @@ func main() {
 		pages:              make(map[string]PageData),
 		baseUrl:            baseURL,
 		mu:                 &sync.Mutex{},
-		concurrencyControl: make(chan struct{}, 10),
+		concurrencyControl: make(chan struct{}, maxConcurrency),
 		wg:                 &sync.WaitGroup{},
+		maxPages:           int(maxPages),
 	}
 
 	crawlConfig.crawlPage(rawURL)
 	crawlConfig.wg.Wait()
+
+	for k := range crawlConfig.pages {
+		fmt.Printf("Found page: %s\n", k)
+	}
 
 	// CH2.L1
 	// page, err := getHTML(*url)
