@@ -122,9 +122,7 @@ func main() {
 	crawlConfig.crawlPage(rawURL)
 	crawlConfig.wg.Wait()
 
-	for k := range crawlConfig.pages {
-		fmt.Printf("Found page: %s\n", k)
-	}
+	writeCSVReport(crawlConfig.pages, "report.csv")
 
 	// CH2.L1
 	// page, err := getHTML(*url)
